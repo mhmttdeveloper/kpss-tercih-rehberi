@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KPSS 2026-3 SB Tercih Rehberi</title>
+  <link rel="stylesheet" href="./static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge">KPSS 2026-3 SB</div>
+        <div>
+          <h1>Sağlık Bakanlığı Tercih Rehberi</h1>
+          <p class="subtitle">Tablo 3 (Lisans) &bull; Etkileşimli Kadro Analizi, Geçmiş Puan Takibi ve 30 Tercih Planlayıcı</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="saveStatus" class="save-pill">Hazır</span>
+        <button id="btnToggleDrawer" class="btn btn-outline" type="button">
+          📋 Tercih Sepeti (<span id="drawerPrefCount">0</span>/30)
+        </button>
+        <button id="btnOpenBackup" class="btn btn-outline" type="button">💾 Yedek</button>
+        <button id="btnOpenExport" class="btn btn-primary" type="button">⬇ Excel / PDF Çıktı</button>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpi-strip" aria-label="Özet İstatistikler">
+      <div class="kpi-card">
+        <span class="kpi-label">Görüntülenen Kadro</span>
+        <strong id="kpiFilteredCount" class="kpi-value">-</strong>
+        <span id="kpiTotalCountSub" class="kpi-sub">Toplam: -</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Görüntülenen Kontenjan</span>
+        <strong id="kpiFilteredQuota" class="kpi-value">-</strong>
+        <span id="kpiTotalQuotaSub" class="kpi-sub">Genel Toplam: -</span>
+      </div>
+      <div class="kpi-card kpi-clickable" data-jump-tab="favorites" title="Favorilere git">
+        <span class="kpi-label">Favorilerim</span>
+        <strong id="kpiFavCount" class="kpi-value accent-amber">0</strong>
+        <span id="kpiFavQuota" class="kpi-sub">0 kontenjan</span>
+      </div>
+      <div class="kpi-card kpi-clickable" data-jump-tab="preferences" title="30 Tercih Listeme git">
+        <span class="kpi-label">30 Tercih Listem</span>
+        <strong id="kpiPrefCount" class="kpi-value accent-emerald">0 / 30</strong>
+        <span id="kpiPrefQuota" class="kpi-sub">0 kontenjan</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Puan / Not Girilen</span>
+        <strong id="kpiScoredCount" class="kpi-value accent-indigo">0</strong>
+        <span class="kpi-sub">Kayıtlı pozisyon</span>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="main-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="all" role="tab" aria-selected="true">
+        🔍 Tüm Kadrolar <span id="tabAllBadge" class="tab-badge">0</span>
+      </button>
+      <button class="tab-btn" data-tab="favorites" role="tab" aria-selected="false">
+        ★ Favorilerim <span id="tabFavBadge" class="tab-badge">0</span>
+      </button>
+      <button class="tab-btn" data-tab="preferences" role="tab" aria-selected="false">
+        📌 30 Tercih Listem <span id="tabPrefBadge" class="tab-badge">0/30</span>
+      </button>
+      <div class="tabs-spacer"></div>
+      <button id="btnToggleAnalytics" class="btn btn-sm btn-ghost" type="button">
+        📊 Görsel Dağılımı Gizle
+      </button>
+    </nav>
+
+    <!-- TAB 1 & TAB 2 SHARED FILTER + ANALYTICS + TABLE WORKSPACE -->
+    <main id="workspaceMain">
+      <!-- Filter Panel (shown on All & Favorites) -->
+      <section id="filterSection" class="panel filter-panel">
+        <div class="filter-grid">
+          <div class="filter-field filter-search">
+            <label for="searchInput">Hızlı Arama (ÖSYM Kodu, Kurum, İl, Ünvan, Açıklama)</label>
+            <div class="input-with-clear">
+              <input id="searchInput" type="text" placeholder="Örn: 303010101, Şehir Hastanesi, Ankara, Ebe...">
+              <button id="btnClearSearch" class="icon-clear hidden" type="button" title="Aramayı temizle">×</button>
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label>Pozisyon Ünvanı (Meslek)</label>
+            <div class="multi-select" id="msUnvan"></div>
+          </div>
+
+          <div class="filter-field">
+            <label>İl (Şehir)</label>
+            <div class="multi-select" id="msIl"></div>
+          </div>
+
+          <div class="filter-field">
+            <label>Aranan Nitelik Kodu</label>
+            <div class="multi-select" id="msNitelik"></div>
+          </div>
+
+          <div class="filter-field filter-small">
+            <label for="teskilatSelect">Teşkilat</label>
+            <select id="teskilatSelect">
+              <option value="">Tümü</option>
+              <option value="TAŞRA">TAŞRA</option>
+              <option value="MERKEZ">MERKEZ</option>
+            </select>
+          </div>
+
+          <div class="filter-field filter-small">
+            <label for="sortSelect">Sıralama</label>
+            <select id="sortSelect">
+              <option value="osym_asc">ÖSYM Kodu (Artan)</option>
+              <option value="il_asc">İl Adı (A → Z)</option>
+              <option value="il_desc">İl Adı (Z → A)</option>
+              <option value="unvan_asc">Ünvan (A → Z)</option>
+              <option value="quota_desc">Kontenjan (Çok → Az)</option>
+              <option value="quota_asc">Kontenjan (Az → Çok)</option>
+              <option value="score_desc">Girilen Son Puan (Yüksek → Düşük)</option>
+              <option value="score_asc">Girilen Son Puan (Düşük → Yüksek)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="quick-filter-row">
+          <div class="quick-pills">
+            <button type="button" class="pill-toggle" id="pillOnlyFav">★ Sadece Favoriler</button>
+            <button type="button" class="pill-toggle" id="pillOnlyPref">📌 Tercih Listemde</button>
+            <button type="button" class="pill-toggle" id="pillOnlyScored">🎯 Puan Girilmişler</button>
+            <button type="button" class="pill-toggle" id="pillHasDesc">📝 Açıklamalı</button>
+            <button type="button" class="pill-toggle" id="pillNoDesc">📄 Açıklamasız</button>
+          </div>
+          <div class="quick-actions">
+            <div id="activeFilterChips" class="active-chips"></div>
+            <button id="btnResetFilters" class="btn btn-sm btn-outline hidden" type="button">Filtreleri Temizle</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visual Analytics Breakdown (Clickable Charts) -->
+      <section id="analyticsSection" class="analytics-grid">
+        <div class="panel chart-card">
+          <div class="chart-head">
+            <h3>Mesleklere Göre Dağılım</h3>
+            <span class="chart-hint">Tıklayarak filtrele</span>
+          </div>
+          <div id="chartUnvan" class="bar-list"></div>
+        </div>
+        <div class="panel chart-card">
+          <div class="chart-head">
+            <h3>İllere Göre Dağılım (Kontenjan)</h3>
+            <span class="chart-hint">Tıklayarak filtrele</span>
+          </div>
+          <div id="chartIl" class="bar-list"></div>
+        </div>
+        <div class="panel chart-card">
+          <div class="chart-head">
+            <h3>Nitelik Kodları Dağılımı</h3>
+            <span class="chart-hint">Tıklayarak filtrele</span>
+          </div>
+          <div id="chartNitelik" class="bar-list"></div>
+        </div>
+      </section>
+
+      <!-- Main Table View -->
+      <section id="tableSection" class="panel table-panel">
+        <div class="table-toolbar">
+          <div class="table-info">
+            <span id="tableRangeInfo">Yükleniyor...</span>
+          </div>
+          <div class="table-controls">
+            <label class="inline-label">
+              Sayfa boyutu:
+              <select id="pageSizeSelect">
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="250">250</option>
+                <option value="500">500</option>
+              </select>
+            </label>
+            <div class="pagination-btns">
+              <button id="btnPrevPage" class="btn btn-sm btn-outline" type="button">‹ Önceki</button>
+              <span id="pageIndicator" class="page-indicator">1 / 1</span>
+              <button id="btnNextPage" class="btn btn-sm btn-outline" type="button">Sonraki ›</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="col-actions">İşlem</th>
+                <th class="col-codes">ÖSYM / SB Kodu</th>
+                <th class="col-il">İl &amp; Teşkilat</th>
+                <th class="col-unvan">Ünvan &amp; Kurum Adı</th>
+                <th class="col-quota">Kont.</th>
+                <th class="col-nitelik">Nitelik</th>
+                <th class="col-scores">Geçmiş KPSS Puanları &amp; Not</th>
+                <th class="col-desc">Açıklama</th>
+              </tr>
+            </thead>
+            <tbody id="positionsTbody">
+              <tr><td colspan="8" class="empty-cell">Veriler yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <div id="tableFooterInfo" class="table-info"></div>
+          <div class="pagination-btns">
+            <button id="btnPrevPageBottom" class="btn btn-sm btn-outline" type="button">‹ Önceki</button>
+            <span id="pageIndicatorBottom" class="page-indicator">1 / 1</span>
+            <button id="btnNextPageBottom" class="btn btn-sm btn-outline" type="button">Sonraki ›</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 30 PREFERENCES WORKSPACE -->
+      <section id="preferencesSection" class="panel pref-panel hidden">
+        <div class="pref-header">
+          <div>
+            <h2>📌 30 Tercih Listem</h2>
+            <p class="subtitle">Sürükle-bırak ile veya sıra numarası / ok tuşlarıyla 1'den 30'a kadar tercih sıranızı düzenleyin.</p>
+          </div>
+          <div class="pref-header-actions">
+            <span id="prefSummaryBadge" class="summary-pill">0 / 30 Tercih &bull; 0 Kontenjan</span>
+            <button id="btnPrefExportExcel" class="btn btn-sm btn-outline" type="button">Excel İndir</button>
+            <button id="btnPrefExportPdf" class="btn btn-sm btn-primary" type="button">PDF / Yazdır</button>
+            <button id="btnClearPrefs" class="btn btn-sm btn-danger-outline" type="button">Listeyi Temizle</button>
+          </div>
+        </div>
+
+        <div id="prefDistributionBar" class="pref-dist-bar"></div>
+
+        <div class="table-scroll">
+          <table class="data-table pref-table">
+            <thead>
+              <tr>
+                <th style="width: 96px;">Tercih Sırası</th>
+                <th style="width: 115px;">ÖSYM / SB</th>
+                <th style="width: 120px;">İl</th>
+                <th>Ünvan &amp; Kurum Adı</th>
+                <th style="width: 65px;">Kont.</th>
+                <th style="width: 90px;">Nitelik</th>
+                <th style="width: 300px;">Geçmiş KPSS Puanları &amp; Not</th>
+                <th style="width: 130px;">Sıra / Sil</th>
+              </tr>
+            </thead>
+            <tbody id="preferencesTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-over Quick Preference Drawer -->
+  <aside id="prefDrawer" class="drawer hidden" aria-hidden="true">
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <h3>📋 Tercih Sepeti (<span id="drawerTitleCount">0</span>/30)</h3>
+        <button id="btnCloseDrawer" class="btn btn-sm btn-ghost" type="button">✕</button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+      <div class="drawer-foot">
+        <button id="btnDrawerGoTab" class="btn btn-primary btn-block" type="button">Tam Ekran Tercih Listesini Aç</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Export Modal -->
+  <div id="exportModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="exportModal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⬇ Excel veya PDF Çıktısı Al</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="exportModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">Dışa aktarmak istediğiniz listeyi seçin. Girdiğiniz geçmiş KPSS taban puanları ve kişisel notlar çıktılara otomatik dahil edilir.</p>
+        <div class="radio-group">
+          <label class="radio-card">
+            <input type="radio" name="exportScope" value="preferences" checked>
+            <div>
+              <strong>📌 30 Tercih Listem</strong>
+              <span id="expCountPrefs" class="radio-sub">0 kayıt</span>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="exportScope" value="favorites">
+            <div>
+              <strong>★ Favorilerim</strong>
+              <span id="expCountFavs" class="radio-sub">0 kayıt</span>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="exportScope" value="filtered">
+            <div>
+              <strong>🔍 O Anki Filtrelenmiş Tablo</strong>
+              <span id="expCountFiltered" class="radio-sub">0 kayıt</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label for="exportTitleInput">Rapor Başlığı</label>
+          <input id="exportTitleInput" type="text" value="KPSS 2026-3 SB Tercih Rehberi">
+        </div>
+
+        <div id="exportWarning" class="alert-warn hidden"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnDoPrintHtml" class="btn btn-outline" type="button">🖨 Tarayıcıda Önizle / Yazdır</button>
+        <button id="btnDoExportExcel" class="btn btn-emerald" type="button">📊 Excel (.xlsx) İndir</button>
+        <button id="btnDoExportPdf" class="btn btn-primary" type="button">📄 PDF / Yazdır</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup / Restore Modal -->
+  <div id="backupModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="backupModal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>💾 Veri Yedekleme &amp; Geri Yükleme</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="backupModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="backupDescText" class="modal-desc">Favorileriniz, 30 tercih listeniz, girdiğiniz tüm geçmiş KPSS puanları ve notlarınız otomatik kaydedilir. İstediğiniz zaman JSON yedeği alabilir veya başka bir cihaza aktarabilirsiniz.</p>
+        <div class="backup-actions">
+          <button id="btnDownloadJson" class="btn btn-primary" type="button">⬇ JSON Yedeği İndir</button>
+          <label class="btn btn-outline file-btn">
+            ⬆ JSON Yedeği Yükle
+            <input id="inputUploadJson" type="file" accept=".json" hidden>
+          </label>
+          <button id="btnResetToRepoSeed" class="btn btn-outline" type="button" title="Depodaki varsayılan puanları yeniden yükle">🔄 Varsayılan Puanları Yükle</button>
+        </div>
+        <hr class="divider">
+        <div class="form-group">
+          <label>Hızlı Puan Dönem Etiketleri (Yeni kutucuk açarken tek tıkla görünür)</label>
+          <div id="presetLabelsEditor" class="preset-chips-edit"></div>
+          <div class="inline-add-preset">
+            <input id="newPresetInput" type="text" placeholder="Örn: 2025/5 veya 2024/1">
+            <button id="btnAddPreset" class="btn btn-sm btn-outline" type="button">+ Etiket Ekle</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close-modal="backupModal" type="button">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Description Detail Modal (for long explanations) -->
+  <div id="descModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="descModal"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 id="descModalTitle">Kadro Açıklaması</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="descModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="descModalBody" class="full-desc-text"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" data-close-modal="descModal" type="button">Tamam</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="./static/vendor/xlsx.full.min.js"></script>
+  <script src="./static/app.js"></script>
+</body>
+</html>
